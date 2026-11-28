@@ -12,6 +12,7 @@ import webbrowser
 from urllib.request import HTTPRedirectHandler
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from html.parser import HTMLParser
 from pathlib import Path
 
 consent_store = {}
@@ -175,6 +176,113 @@ def fetch_profile(username):
         return response.read().decode("utf-8", errors="replace")
 
 
+def clean_instagram_username(value):
+    value = value.strip()
+    if value.startswith("https://") or value.startswith("http://"):
+        parsed = urllib.parse.urlsplit(value)
+        if parsed.hostname not in {"instagram.com", "www.instagram.com"}:
+            raise ValueError("Instagram profil baglantisi olmali")
+        value = parsed.path.strip("/").split("/")[0]
+    value = value.lstrip("@").rstrip("/")
+    if not re.fullmatch(r"[A-Za-z0-9._]{1,30}", value):
+        raise ValueError("Gecersiz Instagram kullanici adi")
+    return value
+
+
+class InstagramMetaParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.meta = {}
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() != "meta":
+            return
+        attributes = dict(attrs)
+        key = attributes.get("property") or attributes.get("name")
+        content = attributes.get("content")
+        if key and content:
+            self.meta[key.lower()] = content
+
+
+def fetch_instagram_profile(username):
+    url = "https://www.instagram.com/{}/".format(urllib.parse.quote(username))
+    request = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36",
+            "Accept-Language": "en-US,en;q=0.9",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=15) as response:
+        return response.read().decode("utf-8", errors="replace")
+
+
+def parse_social_count(value):
+    value = value.strip().replace(",", "")
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([KMB])?", value, re.I)
+    if not match:
+        return None
+    amount = float(match.group(1))
+    multiplier = {"K": 1_000, "M": 1_000_000, "B": 1_000_000_000}
+    amount *= multiplier.get((match.group(2) or "").upper(), 1)
+    return int(amount)
+
+
+def extract_instagram_profile(source, username):
+    parser = InstagramMetaParser()
+    parser.feed(source)
+    title = html.unescape(parser.meta.get("og:title", ""))
+    description = html.unescape(parser.meta.get("og:description", ""))
+    if not title and not description:
+        raise RuntimeError(
+            "Instagram herkese acik profil verisini sunmadi. Profil gizli olabilir veya giris isteyebilir."
+        )
+
+    counts = re.search(
+        r"([\d.,]+\s*[KMB]?)\s+Followers?,\s*"
+        r"([\d.,]+\s*[KMB]?)\s+Following,\s*"
+        r"([\d.,]+\s*[KMB]?)\s+Posts?",
+        description,
+        flags=re.I,
+    )
+    followers = parse_social_count(counts.group(1)) if counts else None
+    following = parse_social_count(counts.group(2)) if counts else None
+    posts = parse_social_count(counts.group(3)) if counts else None
+
+    display_name = ""
+    name_match = re.search(r"from\s+(.+?)\s+\(@?[\w.]+\)", description, flags=re.I)
+    if name_match:
+        display_name = name_match.group(1).strip()
+    elif title and title.lower() != "instagram":
+        display_name = re.sub(r"\s*\(@?[\w.]+\).*", "", title).strip()
+
+    return {
+        "platform": "Instagram",
+        "username": username,
+        "display_name": display_name,
+        "created_at": None,
+        "followers": followers,
+        "following": following,
+        "posts": posts,
+        "posts_in_page": None,
+        "latest_post": None,
+        "likes": None,
+        "account_region": "Herkese acik profil verisinde yok",
+        "publishing_platform": "Herkese acik profil verisinde yok",
+        "login_platform": "Giris cihaz bilgisi herkese acik degil",
+        "platform_detail": (
+            "Yalnizca Instagram'in herkese acik HTML meta bilgileri okundu. "
+            "Giris gerektiren veya gizli profil verileri alinmadi."
+        ),
+        "username_history": "Instagram gecmis kullanici adlarini bu acik profil verisinde sunmuyor.",
+        "consent_status": "Riza/onayli oturum verisi yok",
+        "consented_device": "Kullanici tarafindan girilmedi",
+        "consented_session": "Kullanici tarafindan girilmedi",
+        "source": "https://www.instagram.com/{}/".format(username),
+        "verified": bool(title or description),
+    }
+
+
 def find_object(data, wanted_keys):
     found = {}
     if isinstance(data, dict):
@@ -308,7 +416,7 @@ def extract_profile(source, username):
     }
 
 
-def analyze(username):
+def analyze_tiktok(username):
     username = clean_username(username)
     source = fetch_profile(username)
     profile = extract_profile(source, username)
@@ -322,6 +430,20 @@ def analyze(username):
         profile["consented_device"] = "Kullanici tarafindan girilmedi"
         profile["consented_session"] = "Kullanici tarafindan girilmedi"
     return profile
+
+
+def analyze_instagram(username):
+    username = clean_instagram_username(username)
+    source = fetch_instagram_profile(username)
+    return extract_instagram_profile(source, username)
+
+
+def analyze(username, platform="tiktok"):
+    if platform == "instagram":
+        return analyze_instagram(username)
+    if platform == "tiktok":
+        return analyze_tiktok(username)
+    raise ValueError("Desteklenmeyen platform")
 
 
 def human_number(value):
@@ -340,7 +462,7 @@ def safe_text(value):
 
 def print_terminal(profile):
     print("\033[1;96m" + "=" * 52)
-    print("  ZOMBI  // TIKTOK OSINT")
+    print("  ZOMBI  // {} ANALIZ".format(profile["platform"].upper()))
     print("=" * 52 + "\033[0m")
     print(f"\033[1;95m@{profile['username']}\033[0m")
     print("-" * 52)
@@ -376,7 +498,7 @@ def print_terminal_ui():
     print(" /_____  |____/ |_|  |_||____/_____|")
     print("\033[1;96m")
     print("          <<   Z O M B I   >>")
-    print("     [ TERMUX // TIKTOK ANALIZ ]")
+    print("     [ TERMUX // SOSYAL PROFIL ANALIZI ]")
     print("\033[0m")
 
 
@@ -411,8 +533,9 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == "/api/analyze":
             params = urllib.parse.parse_qs(parsed.query)
             username = params.get("username", [""])[0]
+            platform = params.get("platform", ["tiktok"])[0]
             try:
-                self.send_json(200, analyze(username))
+                self.send_json(200, analyze(username, platform))
             except (ValueError, RuntimeError, urllib.error.URLError) as exc:
                 self.send_json(400, {"error": str(exc)})
             return
@@ -447,8 +570,9 @@ def main():
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, OSError):
             pass
-    parser = argparse.ArgumentParser(description="TikTok herkese acik profil analizi")
+    parser = argparse.ArgumentParser(description="Herkese acik TikTok/Instagram profil analizi")
     parser.add_argument("username", nargs="?", help="TikTok kullanici adi")
+    parser.add_argument("--platform", choices=("tiktok", "instagram"), default="tiktok")
     parser.add_argument("--serve", action="store_true", help="Web arayuzunu baslat")
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--device", help="Kullanici acik riza ile paylastigi cihaz adi")
@@ -466,7 +590,7 @@ def main():
                     "device": args.device or "",
                     "session": args.session or "",
                 }
-            print_terminal(analyze(args.username))
+            print_terminal(analyze(args.username, args.platform))
         except (ValueError, RuntimeError, urllib.error.URLError) as exc:
             print("\033[1;91mHata: " + str(exc) + "\033[0m")
         return
@@ -474,26 +598,28 @@ def main():
     while True:
         print_terminal_ui()
         print("[1] TikTok profil analizi")
-        print("[2] Video islemleri")
+        print("[2] Instagram profil analizi")
+        print("[3] TikTok video islemleri")
         print("[0] Cikis")
         choice = input("\033[1;96mSecim: \033[0m").strip()
         if choice == "0":
             break
-        if choice == "2":
+        if choice == "3":
             video_menu()
             continue
-        if choice != "1":
+        if choice not in {"1", "2"}:
             print("\033[1;91mGecersiz secim.\033[0m")
             continue
 
-        username = input("\033[1;95mTikTok kullanici adi (@ olmadan): \033[1;96m").strip()
+        platform = "tiktok" if choice == "1" else "instagram"
+        username = input("\033[1;95m{} kullanici adi: \033[1;96m".format(platform.title())).strip()
         try:
-            if args.device or args.session:
+            if platform == "tiktok" and (args.device or args.session):
                 consent_store[clean_username(username)] = {
                     "device": args.device or "",
                     "session": args.session or "",
                 }
-            print_terminal(analyze(username))
+            print_terminal(analyze(username, platform))
         except (ValueError, RuntimeError, urllib.error.URLError) as exc:
             print("\033[1;91mHata: " + str(exc) + "\033[0m")
 

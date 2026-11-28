@@ -1,4 +1,4 @@
-# ZOMBI TikTok Analiz
+# ZOMBI Sosyal Profil Analizi
 
 ## Termux kurulum
 
@@ -17,8 +17,18 @@ Kullanıcı adını `@` olmadan girin.
 python tiktok_analyzer.py
 ```
 
-Terminalde acilan renkli menuyle hesap analizi veya video islemleri secilebilir. Masaustu
-pencereli GUI bulunmaz.
+Terminalde acilan renkli menuyle TikTok/Instagram hesap analizi veya TikTok video islemleri
+secilebilir. Masaustu pencereli GUI bulunmaz.
+
+Instagram icin menu secenegi `2`'yi ve kullanici adini girin. İsterseniz dogrudan:
+
+```bash
+python tiktok_analyzer.py --platform instagram kullanici_adi
+```
+
+Instagram sayaclari yalnizca herkese acik HTML metadatasinda bulunuyorsa gosterilir. Instagram
+giris ister veya veriyi sunmazsa uygulama bunu acikca bildirir; gizli profil verileri alinmaz.
+Hesap acilis tarihi ve isim degisikligi gecmisi bu yontemle elde edilemez.
 
 ## Video islemleri
 
