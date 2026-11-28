@@ -508,6 +508,14 @@ def print_terminal(profile):
 def print_terminal_ui():
     if sys.stdout.isatty():
         print("\033[2J\033[H", end="")
+    print("\033[1;31m")
+    print(r"        .-=========-.")
+    print(r"        \'-=======-'/")
+    print(r"        _|   _   |_")
+    print(r"       ((|  (.)  |))")
+    print(r"        \|   ^   |/")
+    print(r"         \  '-'  /")
+    print(r"          `-----`")
     print("\033[1;35m")
     print("  ______  ______  __  __  ____  _____")
     print(r" |___  / |  _  \|  \/  ||  _ \|_   _|")
