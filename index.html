@@ -124,6 +124,14 @@
       <button id="button" type="submit">ANALIZ ET</button>
     </form>
     <div class="status" id="status">TikTok herkese acik profil verileri</div>
+    <section class="card wide" style="margin-bottom:10px">
+      <span class="label">Kullanici onayli cihaz/oturum bilgisi</span>
+      <div class="search">
+        <input id="device" placeholder="Cihaz adı - yalnızca kullanıcı kendi yazar">
+        <input id="session" placeholder="Oturum özeti - IP değil">
+      </div>
+      <button id="consent_button" type="button">Açık Rızayla Kaydet</button>
+    </section>
     <section class="grid" id="result" hidden>
       <div class="card"><span class="label">Profil adi</span><span class="value" id="display_name"></span></div>
       <div class="card"><span class="label">Hesap acilis</span><span class="value" id="created_at"></span></div>
@@ -137,6 +145,9 @@
       <div class="card"><span class="label">Paylasim isareti</span><span class="value" id="publishing_platform"></span></div>
       <div class="card wide"><span class="label">Giris platformu</span><span class="value" id="login_platform"></span></div>
       <div class="card wide"><span class="label">Platform notu</span><span class="value" id="platform_detail"></span></div>
+      <div class="card wide"><span class="label">Kullanici onayi</span><span class="value" id="consent_status"></span></div>
+      <div class="card"><span class="label">Kullanici cihazi</span><span class="value" id="consented_device"></span></div>
+      <div class="card"><span class="label">Oturum ozeti</span><span class="value" id="consented_session"></span></div>
       <div class="card wide"><span class="label">Kullanici adi degisim gecmisi</span><span class="value" id="history"></span></div>
       <div class="card wide"><span class="label">Kaynak</span><span class="value" id="source"></span></div>
     </section>
@@ -146,6 +157,8 @@
     const result = document.getElementById("result");
     const status = document.getElementById("status");
     const button = document.getElementById("button");
+    const consentButton = document.getElementById("consent_button");
+    let currentUsername = "";
 
     const number = value => value == null ? "Bilinmiyor" : new Intl.NumberFormat("tr-TR").format(value);
 
@@ -172,6 +185,10 @@
         document.getElementById("publishing_platform").textContent = data.publishing_platform || "Bilinmiyor";
         document.getElementById("login_platform").textContent = data.login_platform;
         document.getElementById("platform_detail").textContent = data.platform_detail;
+        document.getElementById("consent_status").textContent = data.consent_status;
+        document.getElementById("consented_device").textContent = data.consented_device;
+        document.getElementById("consented_session").textContent = data.consented_session;
+        currentUsername = data.username;
         document.getElementById("history").textContent = data.username_history;
         document.getElementById("source").textContent = data.source;
         status.textContent = "@" + data.username + " icin herkese acik veriler";
@@ -182,6 +199,27 @@
       } finally {
         button.disabled = false;
       }
+    });
+
+    consentButton.addEventListener("click", async () => {
+      if (!currentUsername) {
+        status.className = "status error";
+        status.textContent = "Once analiz yapin";
+        return;
+      }
+      const response = await fetch("/api/consent", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          username: currentUsername,
+          device: document.getElementById("device").value,
+          session: document.getElementById("session").value
+        })
+      });
+      const data = await response.json();
+      status.className = response.ok ? "status" : "status error";
+      status.textContent = data.status || data.error;
+      if (response.ok) form.requestSubmit();
     });
   </script>
 </body>

@@ -11,6 +11,8 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
+consent_store = {}
+
 
 def clean_username(value):
     value = value.strip().replace("@", "")
@@ -169,7 +171,17 @@ def extract_profile(source, username):
 def analyze(username):
     username = clean_username(username)
     source = fetch_profile(username)
-    return extract_profile(source, username)
+    profile = extract_profile(source, username)
+    consent = consent_store.get(username)
+    if consent:
+        profile["consent_status"] = "Kullanici acik riza verdi"
+        profile["consented_device"] = consent.get("device") or "Girilmedi"
+        profile["consented_session"] = consent.get("session") or "Girilmedi"
+    else:
+        profile["consent_status"] = "Riza/onayli veri yok"
+        profile["consented_device"] = "Kullanici tarafindan girilmedi"
+        profile["consented_session"] = "Kullanici tarafindan girilmedi"
+    return profile
 
 
 def human_number(value):
@@ -205,6 +217,9 @@ def print_terminal(profile):
     print(f"Giris platformu  : {profile['login_platform']}")
     print(f"Not              : {profile['platform_detail']}")
     print(f"Ad degistirme    : {profile['username_history']}")
+    print(f"Kullanici onayi : {profile.get('consent_status', 'Bilgi paylasilmadi')}")
+    print(f"Kullanici cihazi: {profile.get('consented_device', 'Kullanici tarafindan girilmedi')}")
+    print(f"Oturum ozeti    : {profile.get('consented_session', 'Kullanici tarafindan girilmedi')}")
     print(f"Kaynak           : {profile['source']}")
     print("=" * 52)
 
@@ -217,6 +232,23 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def do_POST(self):
+        parsed = urllib.parse.urlparse(self.path)
+        if parsed.path != "/api/consent":
+            self.send_error(404)
+            return
+        length = int(self.headers.get("Content-Length", "0"))
+        try:
+            payload = json.loads(self.rfile.read(length).decode("utf-8"))
+            username = clean_username(payload.get("username", ""))
+            consent_store[username] = {
+                "device": str(payload.get("device", "")).strip(),
+                "session": str(payload.get("session", "")).strip(),
+            }
+            self.send_json(200, {"status": "Riza/onayli veri kaydedildi"})
+        except (ValueError, json.JSONDecodeError) as exc:
+            self.send_json(400, {"error": str(exc)})
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
@@ -263,6 +295,8 @@ def main():
     parser.add_argument("username", nargs="?", help="TikTok kullanici adi")
     parser.add_argument("--serve", action="store_true", help="Web arayuzunu baslat")
     parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--device", help="Kullanici acik riza ile paylastigi cihaz adi")
+    parser.add_argument("--session", help="Kullanici acik riza ile paylastigi oturum ozeti")
     args = parser.parse_args()
 
     if args.serve:
@@ -285,6 +319,11 @@ def main():
         usernames = [input("\033[1;95mKullanici adi (@ olmadan): \033[1;96m").strip()]
     for username in usernames:
         try:
+            if args.device or args.session:
+                consent_store[clean_username(username)] = {
+                    "device": args.device or "",
+                    "session": args.session or "",
+                }
             print_terminal(analyze(username))
         except (ValueError, RuntimeError, urllib.error.URLError) as exc:
             print("\033[1;91mHata: " + str(exc) + "\033[0m", file=sys.stderr)
