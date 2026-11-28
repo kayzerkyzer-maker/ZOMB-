@@ -1,37 +1,51 @@
-ZOMBI - TikTok Profil Araci
-============================
+# ZOMBI TikTok Profil Araci
 
-Bu arac yalnizca herkese acik TikTok profil bilgilerini gosterir.
-Gizli hesap verilerine, sifrelere veya ozel verilere erismez.
-TikTok'un uzerinde gostermedigi hesap acilis tarihi ve kullanici adi
-degisim gecmisi kesin olarak getirilemez.
+ZOMBI, TikTok'ta herkese acik profil bilgilerinin terminalde ve web arayuzunde goruntulenmesini saglar.
 
-TERMUX'TA CALISTIRMA
----------------------
+## Termux'a tek komutla kurulum
 
-1) Gerekli paketleri kur:
-   pkg update && pkg upgrade -y
-   pkg install python git -y
+```bash
+pkg install -y git curl
+git clone https://github.com/kayzerkyzer-maker/ZOMB-.git
+cd ZOMB-
+chmod +x install.sh zombi.sh
+./install.sh
+```
 
-2) Dosyalari Termux'a aktar veya kodu telefonuna yukle.
-   DOSYA_DIZINI icinde:
-   cd DOSYA_DIZINI
+## Manuel terminal calistirma
 
-3) Girdi alanli terminal aracini baslat:
-   python tiktok_analyzer.py
+```bash
+python tiktok_analyzer.py
+```
 
-4) Kullanici adini @ isareti olmadan gir:
-   kullanici_adı
+## Kullanici adi girme
 
-5) Tek seferlik analiz icin:
-   python tiktok_analyzer.py kullanici_adı
+Terminal acildiktan sonra:
 
-6) Telefon tarayicisinda web arayuzu:
-   python tiktok_analyzer.py --serve --port 8080
+```text
+kullanici_adı
+```
 
-   Ardindan Termux'ta "localhost" yerine asagidaki adresi ac:
-   http://127.0.0.1:8080
+`@` isareti kullanilmaz.
 
-ZOMBI'yi Windows masa ustunde baslatmak icin:
-   ZOMBI-TikTok.bat
-   
+## Web arayuzu
+
+```bash
+python tiktok_analyzer.py --serve --port 8080
+```
+
+Tarayici:
+
+```text
+http://127.0.0.1:8080
+```
+
+## Guncelleme
+
+```bash
+cd ~/ZOMB-
+git pull
+./zombi.sh
+```
+
+Sadece acik profillerdeki mevcut degerleri gorebilir. Hesap acilis tarihi, gizli profil bilgileri ve kullanici adi degisim gecmisi TikTok tarafindan herkese acik olarak saglanmiyorsa kesin tarih olarak gosterilmez.
