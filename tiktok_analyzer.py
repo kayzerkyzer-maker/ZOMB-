@@ -178,6 +178,17 @@ def fetch_profile(username):
         return response.read().decode("utf-8", errors="replace")
 
 
+def describe_fetch_error(platform, error):
+    reason = getattr(error, "reason", error)
+    if isinstance(reason, TimeoutError):
+        return f"{platform} yaniti zaman asimina ugradi. Biraz sonra tekrar deneyin."
+    if isinstance(error, urllib.error.HTTPError):
+        if error.code in (403, 429):
+            return f"{platform} herkese acik profil istegini sinirladi (HTTP {error.code}). Daha sonra tekrar deneyin."
+        return f"{platform} profil istegi basarisiz oldu (HTTP {error.code})."
+    return f"{platform} profiline baglanilamadi: {reason}"
+
+
 def clean_instagram_username(value):
     value = value.strip()
     if value.startswith("https://") or value.startswith("http://"):
@@ -237,7 +248,11 @@ def extract_instagram_profile(source, username):
     description = html.unescape(parser.meta.get("og:description", ""))
     if not title and not description:
         raise RuntimeError(
-            "Instagram herkese acik profil verisini sunmadi. Profil gizli olabilir veya giris isteyebilir."
+            "Instagram bu profil icin herkese acik meta verisi sunmadi. Giris isteyebilir veya istegi sinirlamis olabilir."
+        )
+    if title.strip().lower() == "instagram" and not description:
+        raise RuntimeError(
+            "Instagram genel/giris sayfasi dondurdu; bu profili herkese acik veriden analiz edemiyorum."
         )
 
     counts = re.search(
@@ -320,12 +335,14 @@ def timestamp_text(value):
 
 def extract_profile(source, username):
     candidates = re.findall(
-        r'<script[^>]+(?:id="__UNIVERSAL_DATA_FOR_REHYDRATION__"|id="SIGI_STATE")[^>]*>(.*?)</script>',
+        r"<script\b(?=[^>]*\bid\s*=\s*['\"]"
+        r"(__UNIVERSAL_DATA_FOR_REHYDRATION__|SIGI_STATE|__NEXT_DATA__)"
+        r"['\"])[^>]*>(.*?)</script>",
         source,
         flags=re.I | re.S,
     )
     parsed = None
-    for candidate in candidates:
+    for _script_id, candidate in candidates:
         try:
             parsed = json.loads(html.unescape(candidate))
             break
@@ -333,7 +350,16 @@ def extract_profile(source, username):
             continue
 
     if parsed is None:
-        raise RuntimeError("Profil verisi okunamadi; hesap gizli olabilir veya TikTok erisimi engelliyor.")
+        lowered = source.lower()
+        if any(marker in lowered for marker in ("please wait", "captcha", "verify to continue", "security check")):
+            raise RuntimeError(
+                "TikTok erisim dogrulamasi/koruma sayfasi dondurdu; profil verisi bu istekte sunulmadi. "
+                "Daha sonra tekrar deneyin veya profili TikTok uygulamasinda acin."
+            )
+        raise RuntimeError(
+            "TikTok herkese acik profil verisini bu istekte sunmadi. Hesap gizli olabilir, "
+            "sayfa giris isteyebilir veya TikTok erisimi sinirlamis olabilir."
+        )
 
     keys = {
         "uniqueId", "nickname", "nickName", "createTime", "followerCount",
@@ -563,7 +589,9 @@ class Handler(BaseHTTPRequestHandler):
             platform = params.get("platform", ["tiktok"])[0]
             try:
                 self.send_json(200, analyze(username, platform))
-            except (ValueError, RuntimeError, urllib.error.URLError) as exc:
+            except urllib.error.URLError as exc:
+                self.send_json(502, {"error": describe_fetch_error(platform.title(), exc)})
+            except (ValueError, RuntimeError, TimeoutError) as exc:
                 self.send_json(400, {"error": str(exc)})
             return
         if parsed.path == "/" or parsed.path == "/index.html":
@@ -618,10 +646,10 @@ def main():
                     "session": args.session or "",
                 }
             print_terminal(analyze(args.username, args.platform))
-        except (ValueError, RuntimeError, urllib.error.URLError) as exc:
+        except urllib.error.URLError as exc:
+            print("\033[1;91mHata: " + describe_fetch_error(args.platform.title(), exc) + "\033[0m")
+        except (ValueError, RuntimeError, TimeoutError) as exc:
             print("\033[1;91mHata: " + str(exc) + "\033[0m")
-        if sys.stdin.isatty():
-            input("\n\033[1;96mSonucu gormek icin Enter'a basin; ana menuye donulur.\033[0m")
         return
 
     while True:
@@ -649,7 +677,9 @@ def main():
                     "session": args.session or "",
                 }
             print_terminal(analyze(username, platform))
-        except (ValueError, RuntimeError, urllib.error.URLError) as exc:
+        except urllib.error.URLError as exc:
+            print("\033[1;91mHata: " + describe_fetch_error(platform.title(), exc) + "\033[0m")
+        except (ValueError, RuntimeError, TimeoutError) as exc:
             print("\033[1;91mHata: " + str(exc) + "\033[0m")
         if sys.stdin.isatty():
             input("\n\033[1;96mSonucu gormek icin Enter'a basin; ana menuye donulur.\033[0m")

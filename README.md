@@ -32,6 +32,10 @@ Instagram sayaclari yalnizca herkese acik HTML metadatasinda bulunuyorsa gosteri
 giris ister veya veriyi sunmazsa uygulama bunu acikca bildirir; gizli profil verileri alinmaz.
 Hesap acilis tarihi ve isim degisikligi gecmisi bu yontemle elde edilemez.
 
+Platform koruma/giris sayfasi dondururse analiz bunu acik hata olarak bildirir; giris veya koruma
+mekanizmasini asmaya calismaz. Tek seferlik `python tiktok_analyzer.py kullanici_adi` komutu,
+analiz sonunda ek bir Enter beklemeden kapanir.
+
 ## Video islemleri
 
 Ana menude `2` secenegini kullanin:
