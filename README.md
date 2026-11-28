@@ -17,8 +17,20 @@ Kullanıcı adını `@` olmadan girin.
 python tiktok_analyzer.py
 ```
 
-Terminalde acilan renkli ekrana kullanici adini yazin. Analizden sonra `1` ile yeni sorgu,
-`0` ile cikis yapabilirsiniz. Masaustu pencereli GUI bulunmaz.
+Terminalde acilan renkli menuyle hesap analizi veya video islemleri secilebilir. Masaustu
+pencereli GUI bulunmaz.
+
+## Video islemleri
+
+Ana menude `2` secenegini kullanin:
+
+- TikTok video baglantisini acip, varsa TikTok'un resmi "Videoyu kaydet" secenegini kullanin.
+- Yalnizca indirme izniniz olan, dogrudan MP4 TikTok/CDN baglantisi indirilebilir.
+- TikTok video baglantisini Downloads klasorune metin dosyasi olarak kaydedebilirsiniz.
+
+Android Downloads klasoru icin Termux'ta bir kez `termux-setup-storage` calistirin.
+TikTok'un indirmeyi kapattigi videolarin kisitlamasi asilmaya calisilmaz. Paylasim sayfasi
+dogrudan MP4 dosyasi olmadigi icin indirici tarafindan dosya gibi kaydedilmez.
 
 TikTok uygulamasinda hangi cihazin oturum actigini herkese acik profil verisiyle tespit etmek
 mumkun degildir. Arac IP logger, sahte link veya gizli cihaz/oturum takibi icermez.

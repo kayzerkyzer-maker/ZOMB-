@@ -3,15 +3,155 @@ import argparse
 import html
 import json
 import re
+import subprocess
 import sys
 import urllib.request
 import urllib.parse
 import urllib.error
+import webbrowser
+from urllib.request import HTTPRedirectHandler
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 consent_store = {}
+MAX_VIDEO_BYTES = 250 * 1024 * 1024
+
+
+def downloads_directory():
+    termux_downloads = Path.home() / "storage" / "downloads"
+    if termux_downloads.is_dir():
+        return termux_downloads
+    return Path(__file__).with_name("downloads")
+
+
+def valid_tiktok_url(value):
+    parsed = urllib.parse.urlsplit(value.strip())
+    host = (parsed.hostname or "").lower()
+    return parsed.scheme == "https" and (
+        host == "tiktok.com"
+        or host.endswith(".tiktok.com")
+        or host == "tiktokcdn.com"
+        or host.endswith(".tiktokcdn.com")
+        or host == "tiktokv.com"
+        or host.endswith(".tiktokv.com")
+    )
+
+
+class TikTokRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, new_url):
+        if not valid_tiktok_url(new_url):
+            raise urllib.error.HTTPError(
+                new_url, code, "TikTok disi yonlendirme reddedildi", headers, fp
+            )
+        return super().redirect_request(req, fp, code, msg, headers, new_url)
+
+
+def download_authorized_video(url):
+    if not valid_tiktok_url(url):
+        raise ValueError("Yalnizca HTTPS TikTok/TikTok CDN baglantilari kabul edilir.")
+
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": "Mozilla/5.0", "Accept": "video/mp4,*/*;q=0.8"},
+    )
+    opener = urllib.request.build_opener(TikTokRedirectHandler())
+    with opener.open(request, timeout=30) as response:
+        content_type = response.headers.get_content_type()
+        if content_type != "video/mp4":
+            raise ValueError(
+                "Bu dogrudan indirilebilir video degil. TikTok paylasim sayfasini indiremiyorum; "
+                "TikTok'taki resmi 'Videoyu kaydet' secenegini kullanin."
+            )
+        length = response.headers.get("Content-Length")
+        if length and int(length) > MAX_VIDEO_BYTES:
+            raise ValueError("Video 250 MB sinirini asiyor.")
+
+        filename = Path(urllib.parse.unquote(urllib.parse.urlsplit(response.geturl()).path)).name
+        if not filename.lower().endswith(".mp4"):
+            filename = "tiktok_video.mp4"
+        filename = re.sub(r"[^A-Za-z0-9._-]", "_", filename)
+        directory = downloads_directory()
+        directory.mkdir(parents=True, exist_ok=True)
+        destination = directory / filename
+        suffix = 1
+        while destination.exists():
+            destination = directory / f"{Path(filename).stem}_{suffix}.mp4"
+            suffix += 1
+
+        received = 0
+        try:
+            with destination.open("wb") as output:
+                while True:
+                    chunk = response.read(64 * 1024)
+                    if not chunk:
+                        break
+                    received += len(chunk)
+                    if received > MAX_VIDEO_BYTES:
+                        raise ValueError("Video 250 MB sinirini asiyor.")
+                    output.write(chunk)
+        except (OSError, ValueError):
+            destination.unlink(missing_ok=True)
+            raise
+    return destination
+
+
+def save_tiktok_link(url):
+    if not valid_tiktok_url(url):
+        raise ValueError("Gecerli bir HTTPS TikTok video baglantisi girin.")
+    directory = downloads_directory()
+    directory.mkdir(parents=True, exist_ok=True)
+    destination = directory / "tiktok_video_link.txt"
+    suffix = 1
+    while destination.exists():
+        destination = directory / f"tiktok_video_link_{suffix}.txt"
+        suffix += 1
+    destination.write_text(url.strip() + "\n", encoding="utf-8")
+    return destination
+
+
+def open_tiktok_link(url):
+    if not valid_tiktok_url(url):
+        raise ValueError("Gecerli bir HTTPS TikTok video baglantisi girin.")
+    try:
+        subprocess.run(["termux-open-url", url], check=True)
+        return
+    except FileNotFoundError:
+        if not webbrowser.open(url):
+            raise RuntimeError("Baglanti acilamadi; URL'yi tarayiciya elle yapistirin.")
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError("Termux baglanti acicisi basarisiz oldu.") from exc
+
+
+def video_menu():
+    while True:
+        print("\n\033[1;96mVIDEO ISLEMLERI\033[0m")
+        print("[1] TikTok baglantisini ac (resmi indirme secenegi)")
+        print("[2] Izinli, dogrudan MP4 baglantisini indir")
+        print("[3] TikTok baglantisini Downloads'a kaydet")
+        print("[0] Ana menu")
+        choice = input("Secim: ").strip()
+        if choice == "0":
+            return
+        if choice not in {"1", "2", "3"}:
+            print("\033[1;91mGecersiz secim.\033[0m")
+            continue
+        url = input("TikTok video baglantisi: ").strip()
+        if input("Bu videoyu indirme/kaydetme izniniz var mi? (e/h): ").strip().lower() != "e":
+            print("Islem iptal edildi; yalnizca izinli videolarla devam edin.")
+            continue
+        try:
+            if choice == "1":
+                open_tiktok_link(url)
+                print("TikTok acildi. Varsa uygulamadaki resmi 'Videoyu kaydet' secenegini kullanin.")
+            elif choice == "2":
+                saved = download_authorized_video(url)
+                print("Video kaydedildi: " + str(saved))
+            else:
+                saved = save_tiktok_link(url)
+                print("Baglanti kaydedildi: " + str(saved))
+        except (ValueError, RuntimeError, OSError, urllib.error.URLError) as exc:
+            print("\033[1;91mHata: " + str(exc) + "\033[0m")
 
 
 def clean_username(value):
@@ -318,11 +458,35 @@ def main():
     if args.serve:
         serve(args.port)
         return
-    username = args.username
+    if args.username:
+        print_terminal_ui()
+        try:
+            if args.device or args.session:
+                consent_store[clean_username(args.username)] = {
+                    "device": args.device or "",
+                    "session": args.session or "",
+                }
+            print_terminal(analyze(args.username))
+        except (ValueError, RuntimeError, urllib.error.URLError) as exc:
+            print("\033[1;91mHata: " + str(exc) + "\033[0m")
+        return
+
     while True:
         print_terminal_ui()
-        if not username:
-            username = input("\033[1;95mTikTok kullanici adi (@ olmadan): \033[1;96m").strip()
+        print("[1] TikTok profil analizi")
+        print("[2] Video islemleri")
+        print("[0] Cikis")
+        choice = input("\033[1;96mSecim: \033[0m").strip()
+        if choice == "0":
+            break
+        if choice == "2":
+            video_menu()
+            continue
+        if choice != "1":
+            print("\033[1;91mGecersiz secim.\033[0m")
+            continue
+
+        username = input("\033[1;95mTikTok kullanici adi (@ olmadan): \033[1;96m").strip()
         try:
             if args.device or args.session:
                 consent_store[clean_username(username)] = {
@@ -332,13 +496,6 @@ def main():
             print_terminal(analyze(username))
         except (ValueError, RuntimeError, urllib.error.URLError) as exc:
             print("\033[1;91mHata: " + str(exc) + "\033[0m")
-
-        if args.username or not sys.stdin.isatty():
-            break
-        choice = input("\n\033[1;96m[1] Yeni hesap sorgula   [0] Cikis: \033[0m").strip()
-        if choice != "1":
-            break
-        username = ""
 
 
 if __name__ == "__main__":
