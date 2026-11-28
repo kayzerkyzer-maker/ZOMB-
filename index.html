@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DIABLO // TikTok Analiz</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --cyan: #00f7ff;
+      --purple: #8b35ff;
+      --pink: #ff2fd1;
+      --green: #35ffaf;
+      --ink: #03040d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      overflow-x: hidden;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(0, 247, 255, .12), transparent 24rem),
+        radial-gradient(circle at 80% 70%, rgba(139, 53, 255, .16), transparent 28rem),
+        #02030a;
+      color: #ddecff;
+      font-family: "Courier New", monospace;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(0, 247, 255, .025) 4px);
+    }
+    .panel {
+      position: relative;
+      width: min(680px, calc(100% - 28px));
+      border: 1px solid var(--cyan);
+      background: rgba(3, 4, 13, .94);
+      box-shadow: 0 0 32px rgba(0, 247, 255, .15), inset 0 0 42px rgba(139, 53, 255, .04);
+      padding: 22px;
+    }
+    h1 {
+      margin: 0 0 18px;
+      text-align: center;
+      font-size: clamp(30px, 9vw, 64px);
+      letter-spacing: .12em;
+      color: transparent;
+      -webkit-text-stroke: 1px var(--cyan);
+      text-shadow: 4px 0 0 rgba(255,47,209,.28), -3px 0 0 rgba(0,247,255,.32);
+    }
+    .search {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    input, button {
+      height: 46px;
+      border-radius: 0;
+      font: inherit;
+    }
+    input {
+      min-width: 0;
+      width: 100%;
+      border: 1px solid #1e9cae;
+      background: #050812;
+      color: var(--cyan);
+      padding: 0 14px;
+      outline: none;
+    }
+    input:focus { box-shadow: 0 0 12px rgba(0, 247, 255, .24); }
+    button {
+      border: 1px solid var(--pink);
+      background: linear-gradient(135deg, rgba(139,53,255,.9), rgba(255,47,209,.65));
+      color: white;
+      padding: 0 18px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:disabled { opacity: .55; cursor: wait; }
+    .status {
+      min-height: 20px;
+      color: #86aab7;
+      font-size: 13px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .card {
+      min-height: 88px;
+      border: 1px solid rgba(0, 247, 255, .38);
+      background: rgba(7, 11, 26, .82);
+      padding: 12px;
+    }
+    .card.wide { grid-column: 1 / -1; }
+    .label {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--purple);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+    .value { color: var(--cyan); font-size: clamp(18px, 5vw, 25px); overflow-wrap: anywhere; }
+    .card.wide .value { font-size: 14px; color: #aeb9ca; }
+    .error { color: #ff6b95; }
+    @media (max-width: 480px) {
+      .search { grid-template-columns: 1fr; }
+      .grid { grid-template-columns: 1fr; }
+      .card.wide { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <main class="panel">
+    <h1>DIABLO</h1>
+    <form class="search" id="form">
+      <input id="username" name="username" autocomplete="off" placeholder="Kullanici adi (@ olmadan)" required>
+      <button id="button" type="submit">ANALIZ ET</button>
+    </form>
+    <div class="status" id="status">TikTok herkese acik profil verileri</div>
+    <section class="grid" id="result" hidden>
+      <div class="card"><span class="label">Profil adi</span><span class="value" id="display_name"></span></div>
+      <div class="card"><span class="label">Hesap acilis</span><span class="value" id="created_at"></span></div>
+      <div class="card"><span class="label">Takipci</span><span class="value" id="followers"></span></div>
+      <div class="card"><span class="label">Takip edilen</span><span class="value" id="following"></span></div>
+      <div class="card"><span class="label">Gonderi</span><span class="value" id="posts"></span></div>
+      <div class="card"><span class="label">Begeniler</span><span class="value" id="likes"></span></div>
+      <div class="card wide"><span class="label">Kullanici adi degisim gecmisi</span><span class="value" id="history"></span></div>
+      <div class="card wide"><span class="label">Kaynak</span><span class="value" id="source"></span></div>
+    </section>
+  </main>
+  <script>
+    const form = document.getElementById("form");
+    const result = document.getElementById("result");
+    const status = document.getElementById("status");
+    const button = document.getElementById("button");
+
+    const number = value => value == null ? "Bilinmiyor" : new Intl.NumberFormat("tr-TR").format(value);
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const username = document.getElementById("username").value.trim();
+      status.className = "status";
+      status.textContent = "Analiz ediliyor...";
+      result.hidden = true;
+      button.disabled = true;
+      try {
+        const response = await fetch("/api/analyze?username=" + encodeURIComponent(username));
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Analiz basarisiz");
+        document.getElementById("display_name").textContent = data.display_name || "Bilinmiyor";
+        document.getElementById("created_at").textContent = data.created_at || "TikTok tarafindan acik verilmemis";
+        document.getElementById("followers").textContent = number(data.followers);
+        document.getElementById("following").textContent = number(data.following);
+        document.getElementById("posts").textContent = number(data.posts);
+        document.getElementById("likes").textContent = number(data.likes);
+        document.getElementById("history").textContent = data.username_history;
+        document.getElementById("source").textContent = data.source;
+        status.textContent = "@" + data.username + " icin herkese acik veriler";
+        result.hidden = false;
+      } catch (error) {
+        status.className = "status error";
+        status.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
