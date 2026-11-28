@@ -11,19 +11,14 @@ python tiktok_analyzer.py
 
 Kullanıcı adını `@` olmadan girin.
 
-## Masaustu GUI
-
-Windows'ta Python kuruluysa depo klasorunden:
-
-```bash
-python zombi_gui.py
-```
-
-Termux terminal modu icin:
+## Termux terminal arayuzu
 
 ```bash
 python tiktok_analyzer.py
 ```
+
+Terminalde acilan renkli ekrana kullanici adini yazin. Analizden sonra `1` ile yeni sorgu,
+`0` ile cikis yapabilirsiniz. Masaustu pencereli GUI bulunmaz.
 
 TikTok uygulamasinda hangi cihazin oturum actigini herkese acik profil verisiyle tespit etmek
 mumkun degildir. Arac IP logger, sahte link veya gizli cihaz/oturum takibi icermez.

@@ -224,6 +224,22 @@ def print_terminal(profile):
     print("=" * 52)
 
 
+def print_terminal_ui():
+    if sys.stdout.isatty():
+        print("\033[2J\033[H", end="")
+    print("\033[1;35m")
+    print("  ______  ______  __  __  ____  _____")
+    print(r" |___  / |  _  \|  \/  ||  _ \|_   _|")
+    print("    / /  | | | || .  . || |_) | | |")
+    print(r"   / /   | | | || |\/| ||  _ <  | |")
+    print("  / /__  | |_| || |  | || |_) |_| |_")
+    print(" /_____  |____/ |_|  |_||____/_____|")
+    print("\033[1;96m")
+    print("          <<   Z O M B I   >>")
+    print("     [ TERMUX // TIKTOK ANALIZ ]")
+    print("\033[0m")
+
+
 class Handler(BaseHTTPRequestHandler):
     def send_json(self, status, data):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
@@ -302,22 +318,11 @@ def main():
     if args.serve:
         serve(args.port)
         return
-    print("\033[1;35m")
-    print("  ______  ______  __  __  ____  _____")
-    print(r" |___  / |  _  \|  \/  ||  _ \|_   _|")
-    print("    / /  | | | || .  . || |_) | | |")
-    print(r"   / /   | | | || |\/| ||  _ <  | |")
-    print("  / /__  | |_| || |  | || |_) |_| |_")
-    print(" /_____  |____/ |_|  |_||____/_____|")
-    print("\033[1;96m")
-    print("          <<   Z O M B I   >>")
-    print("     [ KILAVYE // TIKTOK ANALIZ ]")
-    print("\033[0m")
-    if args.username:
-        usernames = [args.username]
-    else:
-        usernames = [input("\033[1;95mKullanici adi (@ olmadan): \033[1;96m").strip()]
-    for username in usernames:
+    username = args.username
+    while True:
+        print_terminal_ui()
+        if not username:
+            username = input("\033[1;95mTikTok kullanici adi (@ olmadan): \033[1;96m").strip()
         try:
             if args.device or args.session:
                 consent_store[clean_username(username)] = {
@@ -326,8 +331,14 @@ def main():
                 }
             print_terminal(analyze(username))
         except (ValueError, RuntimeError, urllib.error.URLError) as exc:
-            print("\033[1;91mHata: " + str(exc) + "\033[0m", file=sys.stderr)
-            raise SystemExit(1)
+            print("\033[1;91mHata: " + str(exc) + "\033[0m")
+
+        if args.username or not sys.stdin.isatty():
+            break
+        choice = input("\n\033[1;96m[1] Yeni hesap sorgula   [0] Cikis: \033[0m").strip()
+        if choice != "1":
+            break
+        username = ""
 
 
 if __name__ == "__main__":
