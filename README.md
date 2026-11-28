@@ -19,6 +19,8 @@ python tiktok_analyzer.py
 
 Terminalde acilan renkli menuyle TikTok/Instagram hesap analizi veya TikTok video islemleri
 secilebilir. Masaustu pencereli GUI bulunmaz.
+Analiz sonucu ekranda kalir; tum alanlar terminal genisligine gore satirlara bolunur.
+Sonuc goruntulendikten sonra Enter'a basarak ana menuye donulur.
 
 Instagram icin menu secenegi `2`'yi ve kullanici adini girin. İsterseniz dogrudan:
 

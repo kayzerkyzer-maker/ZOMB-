@@ -3,8 +3,10 @@ import argparse
 import html
 import json
 import re
+import shutil
 import subprocess
 import sys
+import textwrap
 import urllib.request
 import urllib.parse
 import urllib.error
@@ -461,29 +463,46 @@ def safe_text(value):
 
 
 def print_terminal(profile):
-    print("\033[1;96m" + "=" * 52)
+    width = max(36, min(shutil.get_terminal_size((80, 24)).columns - 2, 100))
+    label_width = 20
+    value_width = max(14, width - label_width - 3)
+    border = "=" * width
+    print("\033[1;96m" + border)
     print("  ZOMBI  // {} ANALIZ".format(profile["platform"].upper()))
-    print("=" * 52 + "\033[0m")
+    print(border + "\033[0m")
     print(f"\033[1;95m@{profile['username']}\033[0m")
-    print("-" * 52)
-    print(f"Profil adi       : {safe_text(profile['display_name']) or 'Bilinmiyor'}")
-    print(f"Hesap acilis     : {profile['created_at'] or 'TikTok tarafindan acik verilmemis'}")
-    print(f"Takipci          : {human_number(profile['followers'])}")
-    print(f"Takip edilen     : {human_number(profile['following'])}")
-    print(f"Gonderi          : {human_number(profile['posts'])}")
-    print(f"Sayfadaki gonderi: {human_number(profile['posts_in_page'])}")
-    print(f"Son etkinlik     : {profile['latest_post'] or 'Bulunamadi'}")
-    print(f"Begeniler        : {human_number(profile['likes'])}")
-    print(f"Bolge            : {profile['account_region']}")
-    print(f"Paylasim isareti : {profile['publishing_platform']}")
-    print(f"Giris platformu  : {profile['login_platform']}")
-    print(f"Not              : {profile['platform_detail']}")
-    print(f"Ad degistirme    : {profile['username_history']}")
-    print(f"Kullanici onayi : {profile.get('consent_status', 'Bilgi paylasilmadi')}")
-    print(f"Kullanici cihazi: {profile.get('consented_device', 'Kullanici tarafindan girilmedi')}")
-    print(f"Oturum ozeti    : {profile.get('consented_session', 'Kullanici tarafindan girilmedi')}")
-    print(f"Kaynak           : {profile['source']}")
-    print("=" * 52)
+    print("-" * width)
+
+    fields = [
+        ("Profil adi", safe_text(profile["display_name"]) or "Bilinmiyor"),
+        ("Hesap acilis", profile["created_at"] or "Herkese acik veride yok"),
+        ("Takipci", human_number(profile["followers"])),
+        ("Takip edilen", human_number(profile["following"])),
+        ("Gonderi", human_number(profile["posts"])),
+        ("Sayfadaki gonderi", human_number(profile["posts_in_page"])),
+        ("Son etkinlik", profile["latest_post"] or "Bulunamadi"),
+        ("Begeniler", human_number(profile["likes"])),
+        ("Bolge", profile["account_region"]),
+        ("Paylasim isareti", profile["publishing_platform"]),
+        ("Giris platformu", profile["login_platform"]),
+        ("Not", profile["platform_detail"]),
+        ("Ad degistirme", profile["username_history"]),
+        ("Kullanici onayi", profile.get("consent_status", "Bilgi paylasilmadi")),
+        ("Kullanici cihazi", profile.get("consented_device", "Kullanici tarafindan girilmedi")),
+        ("Oturum ozeti", profile.get("consented_session", "Kullanici tarafindan girilmedi")),
+        ("Kaynak", profile["source"]),
+    ]
+    for label, value in fields:
+        lines = textwrap.wrap(
+            safe_text(value),
+            width=value_width,
+            break_long_words=True,
+            break_on_hyphens=True,
+        ) or [""]
+        print("{:<{}}: {}".format(label, label_width, lines[0]))
+        for line in lines[1:]:
+            print("{}{}".format(" " * (label_width + 2), line))
+    print(border)
 
 
 def print_terminal_ui():
@@ -593,6 +612,8 @@ def main():
             print_terminal(analyze(args.username, args.platform))
         except (ValueError, RuntimeError, urllib.error.URLError) as exc:
             print("\033[1;91mHata: " + str(exc) + "\033[0m")
+        if sys.stdin.isatty():
+            input("\n\033[1;96mSonucu gormek icin Enter'a basin; ana menuye donulur.\033[0m")
         return
 
     while True:
@@ -622,6 +643,8 @@ def main():
             print_terminal(analyze(username, platform))
         except (ValueError, RuntimeError, urllib.error.URLError) as exc:
             print("\033[1;91mHata: " + str(exc) + "\033[0m")
+        if sys.stdin.isatty():
+            input("\n\033[1;96mSonucu gormek icin Enter'a basin; ana menuye donulur.\033[0m")
 
 
 if __name__ == "__main__":
