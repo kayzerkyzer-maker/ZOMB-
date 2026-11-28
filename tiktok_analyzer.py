@@ -185,13 +185,27 @@ def main():
     if args.serve:
         serve(args.port)
         return
-    if not args.username:
-        args.username = input("TikTok kullanici adi (@ olmadan): ").strip()
-    try:
-        print_terminal(analyze(args.username))
-    except (ValueError, RuntimeError, urllib.error.URLError) as exc:
-        print("Hata: " + str(exc), file=sys.stderr)
-        raise SystemExit(1)
+    print("\033[1;35m")
+    print("  ______  ______  __  __  ____  _____")
+    print(r" |___  / |  _  \|  \/  ||  _ \|_   _|")
+    print("    / /  | | | || .  . || |_) | | |")
+    print(r"   / /   | | | || |\/| ||  _ <  | |")
+    print("  / /__  | |_| || |  | || |_) |_| |_")
+    print(" /_____  |____/ |_|  |_||____/_____|")
+    print("\033[1;96m")
+    print("          <<   Z O M B I   >>")
+    print("     [ KILAVYE // TIKTOK ANALIZ ]")
+    print("\033[0m")
+    if args.username:
+        usernames = [args.username]
+    else:
+        usernames = [input("\033[1;95mKullanici adi (@ olmadan): \033[1;96m").strip()]
+    for username in usernames:
+        try:
+            print_terminal(analyze(username))
+        except (ValueError, RuntimeError, urllib.error.URLError) as exc:
+            print("\033[1;91mHata: " + str(exc) + "\033[0m", file=sys.stderr)
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":
