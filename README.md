@@ -1,4 +1,4 @@
-DIABLO - TikTok Profil Araci
+ZOMBI - TikTok Profil Araci
 ============================
 
 Bu arac yalnizca herkese acik TikTok profil bilgilerini gosterir.
@@ -32,6 +32,6 @@ TERMUX'TA CALISTIRMA
    Ardindan Termux'ta "localhost" yerine asagidaki adresi ac:
    http://127.0.0.1:8080
 
-DIABLO-nu Windows masa ustunde baslatmak icin:
-   DIABLO-TikTok.bat
+ZOMBI'yi Windows masa ustunde baslatmak icin:
+   ZOMBI-TikTok.bat
    
