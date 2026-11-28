@@ -116,7 +116,7 @@ def human_number(value):
 
 def print_terminal(profile):
     print("\033[1;96m" + "=" * 52)
-    print("  DIABLO  // TIKTOK OSINT")
+    print("  ZOMBI  // TIKTOK OSINT")
     print("=" * 52 + "\033[0m")
     print(f"\033[1;95m@{profile['username']}\033[0m")
     print("-" * 52)
