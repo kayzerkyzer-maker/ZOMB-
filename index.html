@@ -131,6 +131,10 @@
       <div class="card"><span class="label">Takip edilen</span><span class="value" id="following"></span></div>
       <div class="card"><span class="label">Gonderi</span><span class="value" id="posts"></span></div>
       <div class="card"><span class="label">Begeniler</span><span class="value" id="likes"></span></div>
+      <div class="card"><span class="label">Hesap bolgesi</span><span class="value" id="account_region"></span></div>
+      <div class="card"><span class="label">Paylasim isareti</span><span class="value" id="publishing_platform"></span></div>
+      <div class="card wide"><span class="label">Giris platformu</span><span class="value" id="login_platform"></span></div>
+      <div class="card wide"><span class="label">Platform notu</span><span class="value" id="platform_detail"></span></div>
       <div class="card wide"><span class="label">Kullanici adi degisim gecmisi</span><span class="value" id="history"></span></div>
       <div class="card wide"><span class="label">Kaynak</span><span class="value" id="source"></span></div>
     </section>
@@ -160,6 +164,10 @@
         document.getElementById("following").textContent = number(data.following);
         document.getElementById("posts").textContent = number(data.posts);
         document.getElementById("likes").textContent = number(data.likes);
+        document.getElementById("account_region").textContent = data.account_region || "Bilinmiyor";
+        document.getElementById("publishing_platform").textContent = data.publishing_platform || "Bilinmiyor";
+        document.getElementById("login_platform").textContent = data.login_platform;
+        document.getElementById("platform_detail").textContent = data.platform_detail;
         document.getElementById("history").textContent = data.username_history;
         document.getElementById("source").textContent = data.source;
         status.textContent = "@" + data.username + " icin herkese acik veriler";

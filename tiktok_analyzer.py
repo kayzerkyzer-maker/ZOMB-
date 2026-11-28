@@ -66,6 +66,8 @@ def extract_profile(source, username):
     keys = {
         "uniqueId", "nickname", "nickName", "createTime", "followerCount",
         "followingCount", "heartCount", "videoCount", "diggCount",
+        "region", "authorRegion", "locationCreated", "uploadApp", "uploadSource",
+        "sourceType", "uploadedFromDevice",
     }
     values = find_object(parsed, keys)
 
@@ -75,6 +77,22 @@ def extract_profile(source, username):
     following_count = values.get("followingCount")
     video_count = values.get("videoCount")
     like_count = values.get("heartCount") or values.get("diggCount")
+
+    publishing_signals = []
+    for key in ("uploadApp", "uploadSource", "sourceType", "uploadedFromDevice"):
+        value = values.get(key)
+        if value not in (None, "", 0):
+            publishing_signals.append(f"{key}: {value}")
+    publishing_platform = ", ".join(publishing_signals) if publishing_signals else "Herkese acik gonderi verilerinde bulunmuyor"
+
+    account_region = values.get("authorRegion") or values.get("region") or values.get("locationCreated")
+    if isinstance(account_region, dict):
+        account_region = account_region.get("name") or account_region.get("code")
+    login_platform = "Hesaba hangi cihazdan girildigi TikTok'un herkese acik verilerinde saglanmiyor"
+    platform_detail = (
+        "Bu panel giris gecmisini degil, yalnizca paylasim verilerinde gorulebilen "
+        "uygulama/cihaz isaretlerini gosterir."
+    )
 
     create_time = values.get("createTime")
     created_at = None
@@ -93,6 +111,10 @@ def extract_profile(source, username):
         "following": following_count,
         "posts": video_count,
         "likes": like_count,
+        "account_region": account_region or "Bilinmiyor",
+        "publishing_platform": publishing_platform,
+        "login_platform": login_platform,
+        "platform_detail": platform_detail,
         "username_history": "TikTok'un herkese acik profil verilerinde gecmis ad degisiklikleri saglanmiyor.",
         "source": "https://www.tiktok.com/@{}".format(username),
         "verified": bool(unique_id or follower_count is not None or video_count is not None),
@@ -126,6 +148,10 @@ def print_terminal(profile):
     print(f"Takip edilen     : {human_number(profile['following'])}")
     print(f"Gonderi          : {human_number(profile['posts'])}")
     print(f"Begeniler        : {human_number(profile['likes'])}")
+    print(f"Bolge            : {profile['account_region']}")
+    print(f"Paylasim isareti : {profile['publishing_platform']}")
+    print(f"Giris platformu  : {profile['login_platform']}")
+    print(f"Not              : {profile['platform_detail']}")
     print(f"Ad degistirme    : {profile['username_history']}")
     print(f"Kaynak           : {profile['source']}")
     print("=" * 52)
@@ -171,7 +197,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def serve(port):
     server = HTTPServer(("127.0.0.1", port), Handler)
-    print(f"DIABLO web arayuzu: http://127.0.0.1:{port}")
+    print(f"ZOMBI web arayuzu: http://127.0.0.1:{port}")
     server.serve_forever()
 
 
