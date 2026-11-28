@@ -15,7 +15,7 @@ from pathlib import Path
 def clean_username(value):
     value = value.strip().replace("@", "")
     value = value.split("/")[-1].split("?")[0]
-    if not re.fullmatch(r"[A-Za-z0-9._]+", value):
+    if not value or re.search(r"\s", value) or "/" in value:
         raise ValueError("Gecersiz TikTok kullanici adi")
     return value
 
@@ -46,6 +46,26 @@ def find_object(data, wanted_keys):
     return found
 
 
+def collect_objects(data, wanted_keys):
+    found = []
+    if isinstance(data, dict):
+        if wanted_keys.intersection(data.keys()):
+            found.append(data)
+        for value in data.values():
+            found.extend(collect_objects(value, wanted_keys))
+    elif isinstance(data, list):
+        for item in data:
+            found.extend(collect_objects(item, wanted_keys))
+    return found
+
+
+def timestamp_text(value):
+    try:
+        return datetime.fromtimestamp(int(value), timezone.utc).isoformat()
+    except (ValueError, TypeError, OverflowError, OSError):
+        return None
+
+
 def extract_profile(source, username):
     candidates = re.findall(
         r'<script[^>]+(?:id="__UNIVERSAL_DATA_FOR_REHYDRATION__"|id="SIGI_STATE")[^>]*>(.*?)</script>',
@@ -71,6 +91,27 @@ def extract_profile(source, username):
     }
     values = find_object(parsed, keys)
 
+    post_objects = collect_objects(parsed, {"createTime", "diggCount", "playCount", "commentCount", "shareCount"})
+    unique_posts = {}
+    for item in post_objects:
+        item_id = item.get("id") or item.get("videoId")
+        marker = str(item_id) if item_id else json.dumps(item, ensure_ascii=False, sort_keys=True)
+        unique_posts[marker] = item
+
+    post_times = []
+    post_signals = set()
+    for item in unique_posts.values():
+        post_time = timestamp_text(item.get("createTime"))
+        if post_time:
+            post_times.append(post_time)
+        for key in ("uploadApp", "uploadSource", "sourceType", "uploadedFromDevice"):
+            value = item.get(key)
+            if value not in (None, "", 0):
+                post_signals.add(str(value))
+
+    latest_post = max(post_times) if post_times else None
+    post_count_in_data = len(unique_posts)
+
     unique_id = values.get("uniqueId")
     display_name = values.get("nickname") or values.get("nickName")
     follower_count = values.get("followerCount")
@@ -79,6 +120,7 @@ def extract_profile(source, username):
     like_count = values.get("heartCount") or values.get("diggCount")
 
     publishing_signals = []
+    publishing_signals.extend(sorted(post_signals))
     for key in ("uploadApp", "uploadSource", "sourceType", "uploadedFromDevice"):
         value = values.get(key)
         if value not in (None, "", 0):
@@ -111,6 +153,9 @@ def extract_profile(source, username):
         "following": following_count,
         "posts": video_count,
         "likes": like_count,
+        "latest_post": latest_post,
+        "posts_in_page": post_count_in_data,
+        "activity_signal": "Son acik gonderi: " + latest_post if latest_post else "Acik gonderi zamani bulunamadi",
         "account_region": account_region or "Bilinmiyor",
         "publishing_platform": publishing_platform,
         "login_platform": login_platform,
@@ -136,17 +181,24 @@ def human_number(value):
         return str(value)
 
 
+def safe_text(value):
+    text = str(value or "")
+    return text.encode("utf-8", errors="replace").decode("utf-8", errors="replace")
+
+
 def print_terminal(profile):
     print("\033[1;96m" + "=" * 52)
     print("  ZOMBI  // TIKTOK OSINT")
     print("=" * 52 + "\033[0m")
     print(f"\033[1;95m@{profile['username']}\033[0m")
     print("-" * 52)
-    print(f"Profil adi       : {profile['display_name'] or 'Bilinmiyor'}")
+    print(f"Profil adi       : {safe_text(profile['display_name']) or 'Bilinmiyor'}")
     print(f"Hesap acilis     : {profile['created_at'] or 'TikTok tarafindan acik verilmemis'}")
     print(f"Takipci          : {human_number(profile['followers'])}")
     print(f"Takip edilen     : {human_number(profile['following'])}")
     print(f"Gonderi          : {human_number(profile['posts'])}")
+    print(f"Sayfadaki gonderi: {human_number(profile['posts_in_page'])}")
+    print(f"Son etkinlik     : {profile['latest_post'] or 'Bulunamadi'}")
     print(f"Begeniler        : {human_number(profile['likes'])}")
     print(f"Bolge            : {profile['account_region']}")
     print(f"Paylasim isareti : {profile['publishing_platform']}")
@@ -202,6 +254,11 @@ def serve(port):
 
 
 def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, OSError):
+            pass
     parser = argparse.ArgumentParser(description="TikTok herkese acik profil analizi")
     parser.add_argument("username", nargs="?", help="TikTok kullanici adi")
     parser.add_argument("--serve", action="store_true", help="Web arayuzunu baslat")

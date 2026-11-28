@@ -131,6 +131,8 @@
       <div class="card"><span class="label">Takip edilen</span><span class="value" id="following"></span></div>
       <div class="card"><span class="label">Gonderi</span><span class="value" id="posts"></span></div>
       <div class="card"><span class="label">Begeniler</span><span class="value" id="likes"></span></div>
+      <div class="card"><span class="label">Sayfadaki gonderi</span><span class="value" id="posts_in_page"></span></div>
+      <div class="card"><span class="label">Son acik etkinlik</span><span class="value" id="latest_post"></span></div>
       <div class="card"><span class="label">Hesap bolgesi</span><span class="value" id="account_region"></span></div>
       <div class="card"><span class="label">Paylasim isareti</span><span class="value" id="publishing_platform"></span></div>
       <div class="card wide"><span class="label">Giris platformu</span><span class="value" id="login_platform"></span></div>
@@ -164,6 +166,8 @@
         document.getElementById("following").textContent = number(data.following);
         document.getElementById("posts").textContent = number(data.posts);
         document.getElementById("likes").textContent = number(data.likes);
+        document.getElementById("posts_in_page").textContent = number(data.posts_in_page);
+        document.getElementById("latest_post").textContent = data.latest_post || "Bulunamadi";
         document.getElementById("account_region").textContent = data.account_region || "Bilinmiyor";
         document.getElementById("publishing_platform").textContent = data.publishing_platform || "Bilinmiyor";
         document.getElementById("login_platform").textContent = data.login_platform;
