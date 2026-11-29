@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070811">
+  <title>ZOMBI // Public Profile Intelligence</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070811;
+      --panel: rgba(15, 20, 39, .82);
+      --line: rgba(99, 233, 255, .2);
+      --cyan: #66f4ff;
+      --red: #ff3158;
+      --violet: #9c76ff;
+      --text: #e8edff;
+      --muted: #8c96b5;
+      --green: #64ffc2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 12% 12%, rgba(71, 72, 179, .22), transparent 34rem),
+        radial-gradient(ellipse at 90% 82%, rgba(0, 205, 230, .11), transparent 28rem),
+        var(--bg);
+      font: 14px/1.5 "Segoe UI", Arial, sans-serif;
+    }
+    body::before {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      content: "";
+      pointer-events: none;
+      opacity: .14;
+      background-image: linear-gradient(rgba(99,233,255,.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(99,233,255,.07) 1px, transparent 1px);
+      background-size: 46px 46px;
+      mask-image: linear-gradient(to bottom, black, transparent 88%);
+    }
+    .shell { max-width: 1180px; margin: auto; padding: 26px 22px 50px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+    .brand { display: flex; gap: 13px; align-items: center; }
+    .sigil {
+      display: grid;
+      width: 44px;
+      height: 44px;
+      place-items: center;
+      color: var(--red);
+      border: 1px solid rgba(255,49,88,.6);
+      box-shadow: 0 0 20px rgba(255,49,88,.22), inset 0 0 18px rgba(255,49,88,.1);
+      font-size: 24px;
+      animation: pulse 2.8s ease-in-out infinite;
+    }
+    .brand-name { font-size: 20px; font-weight: 800; letter-spacing: .22em; }
+    .brand-caption { color: var(--muted); font-size: 10px; letter-spacing: .19em; }
+    .connection {
+      display: inline-flex; align-items: center; gap: 8px; color: var(--muted);
+      border: 1px solid var(--line); background: rgba(12,16,31,.7); padding: 9px 13px;
+      border-radius: 999px; font-size: 12px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #67718d; }
+    .dot.on { background: var(--green); box-shadow: 0 0 12px var(--green); }
+    .hero { text-align: center; padding: 64px 10px 38px; }
+    .eyebrow { color: var(--cyan); letter-spacing: .32em; font-size: 10px; text-transform: uppercase; }
+    h1 { margin: 12px 0 8px; font-size: clamp(36px, 7vw, 66px); line-height: 1.05; letter-spacing: .06em; }
+    h1 span { color: var(--cyan); text-shadow: 0 0 28px rgba(102,244,255,.4); }
+    .sub { max-width: 600px; margin: 14px auto 0; color: var(--muted); }
+    .search-panel, .config-panel, .results {
+      border: 1px solid var(--line); border-radius: 16px;
+      background: linear-gradient(145deg, rgba(16,21,41,.93), rgba(9,12,24,.88));
+      box-shadow: 0 18px 70px rgba(0,0,0,.25), inset 0 1px rgba(255,255,255,.025);
+    }
+    .search-panel { max-width: 840px; margin: 0 auto; padding: 18px; }
+    .platforms { display: flex; gap: 9px; flex-wrap: wrap; margin-bottom: 14px; }
+    .platform {
+      color: var(--muted); background: rgba(6,9,20,.65); border: 1px solid rgba(140,150,181,.18);
+      padding: 8px 13px; border-radius: 8px; cursor: pointer; font: inherit; transition: .2s ease;
+    }
+    .platform:hover, .platform.active {
+      color: var(--cyan); border-color: rgba(102,244,255,.65);
+      box-shadow: 0 0 18px rgba(102,244,255,.1); transform: translateY(-1px);
+    }
+    .search-row { display: flex; gap: 10px; }
+    input {
+      min-width: 0; width: 100%; color: var(--text); background: #090c19;
+      border: 1px solid rgba(140,150,181,.24); border-radius: 9px;
+      padding: 13px 15px; outline: none; font: inherit;
+    }
+    input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(102,244,255,.08); }
+    .primary, .secondary {
+      color: #071017; background: var(--cyan); border: 0; border-radius: 9px;
+      padding: 0 20px; font: inherit; font-weight: 750; cursor: pointer;
+      white-space: nowrap; transition: transform .18s ease, box-shadow .18s ease;
+    }
+    .primary:hover { transform: translateY(-2px); box-shadow: 0 8px 26px rgba(102,244,255,.24); }
+    .primary:disabled { opacity: .55; cursor: wait; transform: none; }
+    .config-toggle {
+      display: block; margin: 12px 2px 0 auto; padding: 4px 0; color: var(--muted);
+      background: none; border: 0; cursor: pointer; font: inherit; font-size: 12px;
+    }
+    .config-toggle:hover { color: var(--cyan); }
+    .config-panel { max-width: 840px; margin: 12px auto 0; padding: 17px; }
+    .config-panel[hidden] { display: none; }
+    .config-panel h2 { margin: 0 0 5px; font-size: 14px; }
+    .config-panel p, .hint { margin: 4px 0 12px; color: var(--muted); font-size: 12px; }
+    .config-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .config-actions { display: flex; align-items: center; gap: 12px; margin-top: 11px; }
+    .secondary { min-height: 38px; color: var(--text); background: rgba(102,244,255,.12); border: 1px solid var(--line); }
+    .status { max-width: 840px; min-height: 24px; margin: 14px auto 0; color: var(--muted); text-align: center; }
+    .status.error { color: #ff8296; }
+    .status.ok { color: var(--green); }
+    .results { max-width: 840px; margin: 17px auto 0; padding: 20px; animation: appear .35s ease both; }
+    .results[hidden] { display: none; }
+    .result-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+    .result-head h2 { margin: 0; font-size: 23px; overflow-wrap: anywhere; }
+    .result-head p { margin: 4px 0 0; color: var(--muted); }
+    .tag { color: var(--cyan); border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; font-size: 11px; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 18px; }
+    .stat { min-height: 84px; padding: 13px; border-radius: 10px; background: rgba(5,9,21,.68); border: 1px solid rgba(140,150,181,.13); }
+    .stat-label { color: var(--muted); font-size: 11px; }
+    .stat-value { display: block; margin-top: 8px; color: var(--cyan); font-size: 20px; font-weight: 750; overflow-wrap: anywhere; }
+    .profile-link { display: inline-block; margin-top: 15px; color: var(--cyan); text-decoration: none; }
+    .profile-link:hover { text-decoration: underline; }
+    .empty { color: var(--muted); text-align: center; padding: 22px 10px; }
+    footer { max-width: 840px; margin: 18px auto 0; color: #707b98; font-size: 11px; text-align: center; }
+    @keyframes pulse { 50% { box-shadow: 0 0 30px rgba(255,49,88,.38), inset 0 0 22px rgba(255,49,88,.2); } }
+    @keyframes appear { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
+    @media (max-width: 620px) {
+      .shell { padding: 18px 14px 36px; }
+      .hero { padding: 48px 4px 26px; }
+      .search-row { flex-direction: column; }
+      .primary { min-height: 46px; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .config-fields { grid-template-columns: 1fr; }
+      .connection { font-size: 0; }
+      .connection .dot { font-size: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="brand">
+        <div class="sigil" aria-hidden="true">✦</div>
+        <div><div class="brand-name">ZOMBI</div><div class="brand-caption">PUBLIC PROFILE INTELLIGENCE</div></div>
+      </div>
+      <div class="connection"><span id="connectionDot" class="dot"></span><span id="connectionLabel">SUPABASE BAĞLI DEĞİL</span></div>
+    </header>
+
+    <section class="hero">
+      <div class="eyebrow">SOCIAL · GAME · PUBLIC DATA</div>
+      <h1>HESAP <span>ARAMA</span></h1>
+      <p class="sub">Açık ve izinli profil kayıtlarında ara. Özel hesap bilgileri, şifreler ve oturum verileri sorgulanmaz.</p>
+    </section>
+
+    <section class="search-panel" aria-label="Profil arama">
+      <div class="platforms" role="group" aria-label="Platform seç">
+        <button class="platform active" data-platform="tiktok">TikTok</button>
+        <button class="platform" data-platform="instagram">Instagram</button>
+        <button class="platform" data-platform="roblox">Roblox</button>
+        <button class="platform" data-platform="steam">Steam</button>
+        <button class="platform" data-platform="fortnite">Fortnite</button>
+      </div>
+      <form id="searchForm" class="search-row">
+        <input id="username" autocomplete="off" placeholder="Kullanıcı adı veya açık profil ID" required>
+        <button id="searchButton" class="primary" type="submit">KAYITLARDA ARA</button>
+      </form>
+      <button id="configToggle" class="config-toggle" type="button">Supabase bağlantısını ayarla</button>
+    </section>
+
+    <section id="configPanel" class="config-panel" hidden>
+      <h2>Supabase proje bağlantısı</h2>
+      <p>Gönderdiğin dashboard adresi hesap paneli. Buraya Project URL ve publishable/anon key girilir. Service-role key veya hesap parolası kullanma.</p>
+      <div class="config-fields">
+        <input id="supabaseUrl" type="url" placeholder="https://project-ref.supabase.co" autocomplete="url">
+        <input id="supabaseKey" type="password" placeholder="sb_publishable_... veya anon public key" autocomplete="off">
+      </div>
+      <div class="config-actions">
+        <button id="connectButton" class="secondary" type="button">Bağlan</button>
+        <span class="hint">Anahtar bu sekmede bellekte tutulur; kaydedilmez.</span>
+      </div>
+    </section>
+
+    <div id="status" class="status" role="status">Önce Supabase bağlantısını ayarla.</div>
+
+    <section id="results" class="results" hidden aria-live="polite">
+      <div class="result-head">
+        <div><h2 id="profileName">—</h2><p id="profileHandle">—</p></div>
+        <span id="profilePlatform" class="tag">—</span>
+      </div>
+      <div id="stats" class="stats"></div>
+      <a id="profileLink" class="profile-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Herkese açık profili aç ↗</a>
+    </section>
+
+    <footer>
+      Bu arayüz Supabase’te bulunan, sahibi tarafından paylaşımına izin verilmiş kayıtları arar.
+      Sosyal ağlara giriş yapmaz ve platform korumalarını aşmaz.
+    </footer>
+  </main>
+
+  <script type="module">
+    import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+    const state = { client: null, platform: "tiktok" };
+    const $ = (id) => document.getElementById(id);
+    const platformNames = {
+      tiktok: "TikTok", instagram: "Instagram", roblox: "Roblox",
+      steam: "Steam", fortnite: "Fortnite"
+    };
+
+    document.querySelectorAll(".platform").forEach((button) => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll(".platform").forEach((item) => item.classList.remove("active"));
+        button.classList.add("active");
+        state.platform = button.dataset.platform;
+        $("username").placeholder = state.platform === "roblox"
+          ? "Roblox kullanıcı adı veya User ID"
+          : "Kullanıcı adı veya açık profil ID";
+      });
+    });
+
+    $("configToggle").addEventListener("click", () => {
+      $("configPanel").hidden = !$("configPanel").hidden;
+    });
+
+    $("connectButton").addEventListener("click", async () => {
+      const url = $("supabaseUrl").value.trim();
+      const key = $("supabaseKey").value.trim();
+      if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(url) || !key) {
+        setStatus("Project URL veya publishable/anon key geçersiz.", "error");
+        return;
+      }
+      try {
+        const client = createClient(url, key, {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+        });
+        const { error } = await client.from("public_profiles").select("id").limit(1);
+        if (error) throw error;
+        state.client = client;
+        $("connectionDot").classList.add("on");
+        $("connectionLabel").textContent = "SUPABASE BAĞLI";
+        setStatus("Bağlandı. İzinli açık profil kayıtlarında arama yapabilirsin.", "ok");
+        $("configPanel").hidden = true;
+      } catch (error) {
+        state.client = null;
+        $("connectionDot").classList.remove("on");
+        $("connectionLabel").textContent = "BAĞLANTI HATASI";
+        setStatus("Supabase bağlantısı kurulamadı: " + (error.message || "erişim/RLS ayarlarını kontrol et."), "error");
+      }
+    });
+
+    $("searchForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const username = $("username").value.trim();
+      $("results").hidden = true;
+      if (!state.client) {
+        $("configPanel").hidden = false;
+        setStatus("Arama için önce kendi Supabase projenin URL ve public anon key bilgilerini ekle.", "error");
+        return;
+      }
+      $("searchButton").disabled = true;
+      setStatus("İzinli açık kayıt aranıyor…");
+      try {
+        const { data, error } = await state.client
+          .from("public_profiles")
+          .select("platform, username, display_name, profile_id, stats, public_url, updated_at")
+          .eq("platform", state.platform)
+          .eq("username_normalized", username.toLocaleLowerCase("en-US"))
+          .eq("consent_confirmed", true)
+          .maybeSingle();
+        if (error) throw error;
+        if (!data) {
+          setStatus("Bu kullanıcı için paylaşım izni onaylı açık kayıt bulunamadı.", "error");
+          return;
+        }
+        renderProfile(data);
+        setStatus("İzinli kayıt bulundu · güncelleme: " + new Date(data.updated_at).toLocaleString("tr-TR"), "ok");
+      } catch (error) {
+        setStatus("Arama başarısız: " + (error.message || "Supabase tablo/RLS ayarlarını kontrol et."), "error");
+      } finally {
+        $("searchButton").disabled = false;
+      }
+    });
+
+    function renderProfile(profile) {
+      $("profileName").textContent = profile.display_name || profile.username;
+      $("profileHandle").textContent = "@" + profile.username + (profile.profile_id ? " · ID " + profile.profile_id : "");
+      $("profilePlatform").textContent = platformNames[profile.platform] || profile.platform;
+      const stats = profile.stats && typeof profile.stats === "object" ? profile.stats : {};
+      const entries = Object.entries(stats).slice(0, 12);
+      $("stats").replaceChildren();
+      if (entries.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "Bu kayıtta gösterilecek istatistik yok.";
+        $("stats").append(empty);
+      } else {
+        for (const [label, value] of entries) {
+          const card = document.createElement("div");
+          card.className = "stat";
+          const caption = document.createElement("span");
+          caption.className = "stat-label";
+          caption.textContent = label.replaceAll("_", " ");
+          const result = document.createElement("strong");
+          result.className = "stat-value";
+          result.textContent = typeof value === "object" ? JSON.stringify(value) : String(value);
+          card.append(caption, result);
+          $("stats").append(card);
+        }
+      }
+      const link = safePublicUrl(profile.public_url);
+      $("profileLink").hidden = !link;
+      if (link) $("profileLink").href = link;
+      $("results").hidden = false;
+    }
+
+    function safePublicUrl(value) {
+      if (!value) return null;
+      try {
+        const url = new URL(value);
+        return url.protocol === "https:" ? url.href : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function setStatus(message, kind = "") {
+      $("status").textContent = message;
+      $("status").className = "status" + (kind ? " " + kind : "");
+    }
+  </script>
+</body>
+</html>
